@@ -1,0 +1,46 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Настройки разбора</title>
+<style>
+body{--bg:#15171b;--panel:#22252a;--tile:#30343c;--accent:#426ec8;--hint:#a9c8ff;--text:#eee;--muted:#cecfd3;--accent-text:#fff;color-scheme:dark;background:var(--bg);color:var(--text);font:16px system-ui}
+body[data-theme=custom]{--panel:var(--custom-background);--accent:var(--custom-accent);--hint:var(--custom-text);--text:var(--custom-text);--muted:var(--custom-text);--accent-text:var(--custom-accent-text);--bg:color-mix(in srgb,var(--panel),var(--custom-shade) 22%);--tile:color-mix(in srgb,var(--panel),var(--custom-shade) 34%)}
+main{max-width:600px;margin:4vh auto;background:var(--panel);padding:clamp(14px,4vw,32px);border-radius:16px}
+h1{margin-top:0;font-size:26px}h2{font-size:19px;margin:22px 0 8px}
+label,select,input,button{display:block;width:100%;box-sizing:border-box;font:inherit}
+label{margin-top:20px;font-weight:bold}select,input,button{background:var(--bg);color:var(--text);border:0;border-radius:8px;padding:12px;margin:8px 0}
+button{background:var(--accent);color:var(--accent-text);font-weight:bold;cursor:pointer}button:hover{filter:brightness(1.16)}button:disabled{opacity:.55}
+p,details{font-size:14px;color:var(--muted);line-height:1.55}output,summary{color:var(--hint);font-size:14px;cursor:pointer}output{display:block;cursor:auto;overflow-wrap:anywhere}
+#theme-colors{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.color-field label{margin:0}.color-inputs{display:flex;align-items:center;gap:6px}
+.color-inputs input[type=color]{width:48px;height:44px;padding:4px;flex:none;cursor:pointer}
+#appearance{padding-bottom:22px;border-bottom:1px solid #ffffff25}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px;margin:14px 0}
+#grid button{background:var(--tile);color:var(--text);font-size:13px;font-weight:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:0;padding:10px 4px}
+#grid img{height:40px;width:40px}#grid button.custom{box-shadow:inset 0 0 0 2px var(--hint)}
+.actions{display:flex;gap:10px;font-size:14px}.secondary{background:var(--tile);color:var(--text)}
+#names{columns:2;list-style:none;padding:0;font-size:12px}#names li{break-inside:avoid}code{color:var(--hint)}
+[hidden],#theme-colors[hidden]{display:none}
+</style>
+<main><h1>Разбор партии</h1>
+<section id="appearance">
+<label>Тема анализатора<select id="theme"><option value="dark">Тёмная</option><option value="custom">Своя</option></select></label>
+<div id="theme-colors" hidden>
+  <div class="color-field"><label for="background-hex">Цвет 1 · фон</label>
+    <div class="color-inputs"><input id="background-color" type="color" aria-label="Выбрать цвет фона"><input id="background-hex" type="text" aria-label="HEX цвета фона" maxlength="7" spellcheck="false"></div></div>
+  <div class="color-field"><label for="accent-hex">Цвет 2 · акцент</label>
+    <div class="color-inputs"><input id="accent-color" type="color" aria-label="Выбрать цвет акцента"><input id="accent-hex" type="text" aria-label="HEX цвета акцента" maxlength="7" spellcheck="false"></div></div>
+</div>
+<h2>Значки ходов</h2>
+<p>Нажмите на значок, чтобы заменить его, или выберите сразу несколько файлов. Изменения сохраняются автоматически.</p>
+<div id="grid"></div>
+<input hidden type="file" id="one" accept="image/png,image/webp,image/jpeg">
+<input hidden type="file" id="pack" multiple accept="image/png,image/webp,image/jpeg">
+<div class="actions"><button id="upload">Загрузить набор</button><button id="reset" class="secondary">Вернуть стандартные</button></div>
+<output id="feedback" role="status"></output>
+<details><summary>Как загрузить свой набор?</summary>
+<p>1. Подготовьте изображения PNG, WebP или JPG до 2 МБ каждое. Лучше всего подходят квадратные PNG с прозрачным фоном. Используйте файлы, на которые у вас есть права.</p>
+<p>2. Для загрузки набором назовите файлы по списку ниже. Например, <code>tricky.png</code> или <code>best.webp</code>. Для замены по одному подойдёт любое имя.</p>
+<ul id="names"></ul>
+<p>3. Нажмите «Загрузить набор» и выделите файлы. Можно заменить только часть значков. Рамкой отмечены ваши замены. Картинки обрабатываются в браузере и видны на странице анализа Lichess.</p>
+</details></section>
+<h2>Анализ</h2>
+<p>Для оценки ходов используются серверный анализ и встроенный движок Lichess. Параметры движка настраиваются на доске Lichess.</p>
+</main><script type="module" src="settings.js"></script></html>

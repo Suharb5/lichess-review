@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Разбор партии для Lichess",
+  "version": "0.6.6",
+  "minimum_chrome_version": "116",
+  "description": "Оценки ходов и подсказки на основе анализа Lichess.",
+  "permissions": ["storage"],
+  "background": {"service_worker": "background.js"},
+  "options_page": "settings.html",
+  "action": {"default_title": "Настройки разбора"},
+  "content_scripts": [
+    {"matches":["https://lichess.org/*"],"js":["bridge.js"],"world":"MAIN"},
+    {"matches":["https://lichess.org/*"],"js":["review.js"]}
+  ]
+}
