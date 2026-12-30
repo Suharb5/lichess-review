@@ -2,11 +2,11 @@
 
 Значки ходов, точность и пояснения на русском прямо на доске анализа Lichess. Для Chrome и Chromium 116+.
 
-**[Скачать расширение для Chromium](https://github.com/Suharb5/lichess-review/releases/download/v0.6.6/lichess-review-0.6.6-chromium.zip)** · [Все версии](https://github.com/Suharb5/lichess-review/releases)
+**[Скачать готовое расширение (.zip)](https://github.com/Suharb5/lichess-review/releases/download/v0.6.6/lichess-review-0.6.6-chromium.zip)** · [Релизы](https://github.com/Suharb5/lichess-review/releases)
 
-## Установка
+## Установка из релиза
 
-1. Скачай и распакуй ZIP.
+1. Скачай `lichess-review-0.6.6-chromium.zip` и распакуй его. Внутри готовое расширение, собирать его не нужно.
 2. В меню браузера открой **Расширения → Управление расширениями**.
 3. Включи **Режим разработчика** и нажми **Загрузить распакованное расширение**. Выбери папку с `manifest.json`.
 
@@ -30,6 +30,21 @@
 Подтверждённые пометки компьютерного разбора Lichess имеют приоритет. Для остальных ходов используются [пороги Chess.com](https://support.chess.com/en/articles/8572705) с приближённой поправкой на рейтинг. Точность рассчитывается отдельно по [формулам Lichess](https://lichess.org/page/accuracy).
 
 `!!` — блестящий ход, `!?` — хитрый ход с тактической идеей, `×` — упущенная возможность. Строка **Всего ?? + ×** объединяет зевки и упущенные возможности для сравнения с числом зевков Lichess.
+
+## Сборка из исходников
+
+Понадобятся Git и Node.js 24. Вставь в терминал:
+
+```sh
+git clone https://github.com/Suharb5/lichess-review.git
+cd lichess-review
+npm ci
+npm run build:public
+```
+
+В браузере выбери **Загрузить распакованное расширение** и укажи папку `dist/extension`.
+
+Проверки: `npm test` и `npm run test:public`. Если Chromium установлен в другом месте, укажи путь к нему в `CHROMIUM_PATH`.
 
 ## Лицензия
 
