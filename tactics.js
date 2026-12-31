@@ -61,71 +61,6 @@ function forcingRecovery(board,needed,depth,budget,first=false){
     if(succeeds)return [move.san,...example];
   }
 }
-export function captureTrap(board,move,continuation,{verifyDeclined=true}={}){
-  const takes=acceptingCaptures(board,move,2,continuation),gain=materialGain(move);
-  const accepted=takes.find(take=>take.lan===continuation[0]);
-  if(accepted&&continuation[1]&&recoversMaterial(accepted,continuation,gain)){
-    const boardAfterCapture=new Chess(accepted.after);
-    const line=continuation.slice(1).map(uci=>boardAfterCapture.move(uci));
-    if(/[+#]$/.test(line[0].san)||threats(new Chess(line[0].after),line[0]).includes('вилка')){
-      const last=line.findLastIndex(move=>materialGain(move)||move.san.endsWith('#'));
-      return [accepted.san,...line.slice(0,Math.max(1,last+1)).map(move=>move.san)];
-    }
-  }
-  if(!verifyDeclined)return;
-  // The best engine line can decline the bait. Verify a short forcing
-  // response to accepting it using legal checks, captures and mates.
-  const budget={nodes:180};
-  if(value[move.piece]-gain<2||move.promotion)return;
-  for(const take of board.moves({verbose:true}).filter(reply=>reply.to===move.to&&reply.captured)){
-    const needed=materialGain(take)-gain+(takes.some(option=>option.lan===take.lan)?0:2);
-    const line=forcingRecovery(new Chess(take.after),needed,4,budget,true);
-    if(line)return [take.san,...line];
-  }
-}
-export function checkReplyTrap(board,move,bestReply){
-  if(!board.inCheck()||!bestReply)return;
-  const replies=board.moves({verbose:true});
-  if(replies.length<2)return;
-  const best=replies.find(reply=>reply.lan===bestReply);
-  if(!best)return;
-  // Prefer a different way of responding with the piece used in the best defense.
-  const candidates=replies.sort((a,b)=>Number(b.from===best.from)-Number(a.from===best.from));
-  const budget={nodes:180};
-  for(const reply of candidates){
-    if(reply.lan===bestReply||reply.piece==='k')continue;
-    // Test an interposition or the natural recapture on the checking square.
-    if(reply.captured&&reply.to!==move.to)continue;
-    const needed=2+materialGain(reply)-materialGain(move);
-    const line=forcingRecovery(new Chess(reply.after),needed,3,budget);
-    if(line)return [reply.san,...line];
-  }
-}
-export function queenEscapeTrap(board,move,bestReply){
-  if(board.inCheck()||!bestReply)return;
-  const queen=board.findPiece({color:board.turn(),type:'q'})
-    .find(square=>board.attackers(square,move.color).includes(move.to));
-  if(!queen)return;
-  const budget={nodes:280};
-  for(const escape of board.moves({square:queen,verbose:true})){
-    if(escape.lan===bestReply||escape.captured||/[+#]$/.test(escape.san))continue;
-    const escaped=new Chess(escape.after);
-    // The trap needs a new, quiet attack, rather than a queen already left en prise.
-    if(escaped.isAttacked(escape.to,move.color))continue;
-    for(const attack of escaped.moves({verbose:true})){
-      if(attack.captured||/[+#]$/.test(attack.san))continue;
-      const attacked=new Chess(attack.after);
-      if(!attacked.attackers(escape.to,move.color).includes(attack.to))continue;
-      const replies=attacked.moves({verbose:true}).filter(reply=>
-        reply.from===escape.to||reply.to===attack.to&&reply.captured);
-      if(!replies.some(reply=>reply.from===escape.to))continue;
-      // The queen cannot escape directly or remove the attacker safely.
-      // An interposition may still defend, so this is pressure, not a forced win.
-      const defended=replies.some(reply=>!forcingRecovery(new Chess(reply.after),3+materialGain(reply),3,budget));
-      if(!defended)return [escape.san,attack.san];
-    }
-  }
-}
 export function brilliantSacrifice(board,move,continuation){
   if(move.piece!=='p'){
     const direct=sacrifice(board,move,1,continuation);
@@ -176,18 +111,6 @@ function mateThreat(board,move){
   const pass=new Chess(board.fen());
   pass.setTurn(move.color);
   return pass.moves().find(san=>san.endsWith('#'));
-}
-export function threats(board,move){
-  const motifs=[];
-  const offered=sacrifice(board,move);
-  if(offered)motifs.push('жертва фигуры');
-  if(!offered&&forkTargets(board,move).length>=2){
-    const safeCapture=board.moves({verbose:true}).some(take=>
-      take.to===move.to&&take.captured&&(!canTakeBack(take)||value[take.promotion||take.piece]<=value[take.captured]));
-    if(!safeCapture)motifs.push('вилка');
-  }
-  if(mateThreat(board,move))motifs.push('угроза мата в один ход');
-  return motifs;
 }
 export function forkHint(board,move){
   const targets=forkTargets(board,move);

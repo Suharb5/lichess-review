@@ -43,7 +43,8 @@ try{
   console.log(await p.locator('article').innerText());
   assert.equal(await p.locator('.lr-icon').count(),1);
   const icons=p.locator('.stats img');
-  assert.equal(await icons.count(),12);
+  assert.equal(await icons.count(),11);
+  assert.equal(await p.getByText('Хитрый ход',{exact:true}).count(),0);
   await icons.evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
   if(publish)assert.ok(await icons.evaluateAll(images=>images.every(img=>img.src.startsWith('data:image/svg+xml;'))));
   await p.locator('#first').click();
@@ -65,14 +66,15 @@ try{
   const sw=c.serviceWorkers()[0];
   const settings=await c.newPage();
   await settings.goto(new URL('/settings.html',sw.url()).href);
-  await settings.locator('#icon-tricky').waitFor();
+  await settings.locator('#icon-brilliant').waitFor();
+  assert.equal(await settings.locator('#icon-tricky').count(),0);
   assert.equal(await settings.locator('input[type=password]').count(),0);
   const permissions=await sw.evaluate(()=>chrome.permissions.getAll());
   assert.ok(permissions.origins.every(origin=>origin==='https://lichess.org/*'));
   assert.equal(await settings.locator('#theme').inputValue(),'dark');
   await sw.evaluate(()=>chrome.storage.local.set({theme:'green'}));
   await settings.reload();
-  await settings.locator('#icon-tricky').waitFor();
+  await settings.locator('#icon-brilliant').waitFor();
   assert.equal(await settings.locator('#theme').inputValue(),'dark');
   await settings.locator('#theme').selectOption('custom');
   const customPanel=p.locator('#lichess-review[data-theme=custom]');
@@ -90,8 +92,8 @@ try{
   const firstIcon=await p.locator('.lr-icon').getAttribute('title');
   const file=await settings.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]);
   const png=name=>({name,mimeType:'image/png',buffer:Buffer.from(file,'base64')});
-  await settings.locator('#pack').setInputFiles([png('tricky.png'),png('BEST.PNG'),png('other.png')]);
-  await settings.getByText(/Значков загружено: 2.*other/).waitFor();
+  await settings.locator('#pack').setInputFiles([png('brilliant.png'),png('BEST.PNG'),png('tricky.png')]);
+  await settings.getByText(/Значков загружено: 2.*tricky/).waitFor();
   await settings.locator('#pack').setInputFiles([png('book.png'),{...png('miss.png'),buffer:Buffer.from('bad')}]);
   await settings.getByText(/Не удалось открыть miss/).waitFor();
   assert.equal(await settings.locator('#grid .custom').count(),2);
@@ -101,7 +103,7 @@ try{
   await p.locator('.lr-icon[src^="data:image/png"]').waitFor();
   await p.locator('.cg-wrap img[src^="data:image/png"]').waitFor();
   await settings.reload();
-  await settings.locator('#icon-tricky.custom').waitFor();
+  await settings.locator('#icon-brilliant.custom').waitFor();
   assert.equal(await settings.locator('#theme').inputValue(),'custom');
   assert.equal(await settings.locator('#background-color').inputValue(),'#f5ecd9');
   assert.equal(await settings.locator('#accent-color').inputValue(),'#124896');

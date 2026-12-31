@@ -4,6 +4,7 @@ const $=id=>document.getElementById(id);
 async function appearance(){
   const {icons,labels}=await (await fetch('badges.json')).json();
   const {theme,themeColors,customIcons={}}=await chrome.storage.local.get(['theme','themeColors','customIcons']);
+  const activeIcons=Object.keys(labels);
   const feedback=$('feedback');
   const colors=palette(themeColors);
   $('theme').value=theme==='custom'?'custom':'dark';
@@ -23,12 +24,12 @@ async function appearance(){
     $('names').append(li);
   }
   function preview(){
-    for(const name of Object.keys(labels)){
+    for(const name of activeIcons){
       const btn=$('icon-'+name);
       btn.querySelector('img').src=customIcons[name]||icons[name];
       btn.classList.toggle('custom',!!customIcons[name]);
     }
-    $('reset').disabled=!Object.keys(customIcons).length;
+    $('reset').disabled=!activeIcons.some(name=>customIcons[name]);
   }
   preview();
   async function save(change){

@@ -1,10 +1,10 @@
 import {Chess,DEFAULT_POSITION} from 'chess.js';
-import {brilliantSacrifice,captureTrap,checkReplyTrap,queenEscapeTrap,hasLosingAlternative,threats,alternativeIdea,replyHint,missHint,moveHint} from './tactics.js';
+import {brilliantSacrifice,hasLosingAlternative,alternativeIdea,replyHint,missHint,moveHint} from './tactics.js';
 import names from './book.json' with {type:'json'};
 const book=new Set(names);
 export const labels={
   brilliant:'Блестящий',great:'Отличный',book:'Книжный',best:'Лучший',
-  excellent:'Превосходный',good:'Хороший',tricky:'Хитрый ход',forced:'Вынужденный',
+  excellent:'Превосходный',good:'Хороший',forced:'Вынужденный',
   inaccuracy:'Неточность',mistake:'Ошибка',miss:'Упущенная возможность',blunder:'Зевок'
 };
 const chances=cp=>100/(1+Math.exp(-0.00368208*cp));
@@ -148,49 +148,6 @@ function mateGrade(top,played,after,mateAfter,loss){
   // praising a move for which the score has just changed to a forced mate.
   if(loss<5)return 'inaccuracy';
 }
-function sharesTrap(fen,pv,trap,playedBoard){
-  const line=sanLine(fen,pv).split(' ');
-  if(line.some((san,i)=>san===trap[0]&&line[i+1]===trap[1]))return true;
-  if(line.at(-1)!==trap[0])return false;
-  // The PV can end at the trigger. Check that the same continuation
-  // remains legal before treating this as a different idea.
-  const board=new Chess(fen);
-  for(const uci of pv)board.move(uci);
-  const original=new Chess(playedBoard.fen());
-  original.move(trap[0]);
-  try{
-    for(const san of trap.slice(1))board.move(original.move(san).lan);
-    return true;
-  }catch{return false;}
-}
-function trickyReason(board,move,top,previous,after,rating,kind,reply){
-  if(!top.pv[0]||top.pv[0]===move.lan||move.promotion||
-    (move.captured&&previous?.captured&&previous.to===move.to))return;
-  const chance=expected(after,rating);
-  const backwards=(move.to[1]-move.from[1])*(move.color==='w'?1:-1)<0;
-  const queenTrap=chance>=45&&(!backwards||!new Chess(move.before).isAttacked(move.from,board.turn()))&&
-    queenEscapeTrap(board,move,reply[0]);
-  if(backwards&&!queenTrap)return;
-  const trap=queenTrap||(chance>=45&&captureTrap(board,move,reply))||
-    (chance>=35&&checkReplyTrap(board,move,reply[0]));
-  if(kind==='excellent'&&!trap)return;
-  const alternative=new Chess(move.before);
-  const other=alternative.move(top.pv[0]);
-  // The best line may put off the same bait by a tempo. In that case the
-  // identical capture and counter are not a new problem for the opponent.
-  if(trap&&!captureTrap(alternative,other,top.pv.slice(1),{verifyDeclined:false})&&
-    !checkReplyTrap(alternative,other,top.pv[1])&&!sharesTrap(move.before,top.pv,trap,board)&&
-    (!queenTrap||!queenEscapeTrap(alternative,other,top.pv[1])))
-    return {motif:queenTrap?'ловушка на ферзя':'ловушка со взятием',trap};
-  if(kind==='excellent'||backwards)return;
-  // An offer needs a concrete trap. A check on its own does not show
-  // what makes taking the piece a difficult decision.
-  const motifs=threats(board,move).filter(m=>m!=='жертва фигуры');
-  if(!motifs.length)return;
-  const shared=threats(alternative,other);
-  const motif=motifs.find(motif=>!shared.includes(motif));
-  if(motif)return {motif};
-}
 // Reuse each deeper score on both sides of a move boundary.
 export async function analyzeVerified(nodes,evaluate,progress){
   const cache=new Map();
@@ -270,23 +227,17 @@ export async function analyze(nodes,evaluate,progress,{from=1,previous:prior}={}
       !(mateAfter==null&&chess.moves().some(s=>s.endsWith('#')))&&
       top.pv[0]&&top.pv[0]!==uci&&!forced&&!ended;
     if(confirmed&&!(kind==='miss'&&mark==='blunder'))kind=mark;
-    const tactical=!confirmed&&!top.mate&&!mateAfter&&!ended&&['excellent','good','inaccuracy'].includes(kind)&&
-      trickyReason(chess,move,top,previous,playedScore,rating,kind,next[0].pv);
-    const motif=tactical?.motif;
-    if(motif)kind='tricky';
     const position={fen,played:move.san,classification:labels[kind],before,after,
       mateBefore:top.mate||null,mateAfter,
       bestLine:sanLine(fen,top.pv),reply:sanLine(chess.fen(),next[0].pv)};
     if(kind==='brilliant'&&brilliant.san)position.sacrificeReply=brilliant.san;
-    if(motif)position.motif=motif;
-    if(tactical?.trap)position.trap=tactical.trap;
     // A standalone FEN cannot show how often this position has occurred.
     if(claim&&!mate)position.drawClaim=claim;
     const sources=ended?[prev.source]:[prev.source,current.source];
     const source=!sources.includes('local')?'lichess':sources.every(s=>s==='local')?'local':'mixed';
     const row={kind,position,color:move.color,to:move.to,ply:node.ply,source,sources,
       markSource,
-      loss,searchLoss:forced?0:rawLoss,mark,motif,captured:move.captured,
+      loss,searchLoss:forced?0:rawLoss,mark,captured:move.captured,
       accuracy:moveAccuracy(winPercent(before)-winPercent(after))};
     rows.push(row);
     progress(row);
@@ -299,7 +250,7 @@ function mateDistance(n){
   const word=n%100>=11&&n%100<=14?'ходов':n%10===1?'ход':[2,3,4].includes(n%10)?'хода':'ходов';
   return `за ${n} ${word}`;
 }
-export function explainLocal({fen,played,bestLine='',reply='',before,after,mateBefore,mateAfter,classification,motif,drawClaim,sacrificeReply,trap}){
+export function explainLocal({fen,played,bestLine='',reply='',before,after,mateBefore,mateAfter,classification,drawClaim,sacrificeReply}){
   const c=new Chess(fen);
   const forced=c.moves().length===1;
   const move=c.move(played);
@@ -336,14 +287,8 @@ export function explainLocal({fen,played,bestLine='',reply='',before,after,mateB
   else if(forced)hint=`${played} — единственный допустимый ход.`;
   else if(before>=10000&&after<10000)hint=`${played} упускает форсированный мат по оценке движка.`;
   else if(classification===labels.miss)hint=missHint(candidate);
-  else if(trap){
-    const [take,...counter]=trap;
-    hint=motif==='ловушка на ферзя'?`После ${take} ход ${counter[0]} снова нападает на ферзя. У него нет безопасного прямого отхода.`:
-      `Ловушка: на ${take} следует ${counter.join(' ')}.`;
-    if(firstReply&&firstReply!==take)hint+=`\nОтвет по линии Lichess: ${firstReply}.`;
-  }
-  else if(classification===labels.brilliant||classification===labels.tricky)
-    hint=moveHint(c,move,motif||'жертва фигуры',sacrificeReply,reply);
+  else if(classification===labels.brilliant)
+    hint=moveHint(c,move,'жертва фигуры',sacrificeReply,reply);
   else{
     const penalty=[labels.blunder,labels.mistake,labels.inaccuracy].includes(classification);
     hint=replyHint(c,move,firstReply,penalty,reply.split(' ').slice(1,3));
@@ -352,8 +297,7 @@ export function explainLocal({fen,played,bestLine='',reply='',before,after,mateB
   }
   if(!candidate)return hint;
   const idea=alternativeIdea(alt,candidate);
-  const alternativeSan=trap?.[0]===best?`${fen.split(' ').at(-1)}${move.color==='w'?'.':'…'}${best}`:best;
-  return `${hint}\nЛучше: ${alternativeSan}${idea?` — ${idea}`:'.'}`;
+  return `${hint}\nЛучше: ${best}${idea?` — ${idea}`:'.'}`;
 }
 export async function fillLines(position,evaluate){
   const c=new Chess(position.fen);

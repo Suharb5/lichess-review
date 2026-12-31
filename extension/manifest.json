@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Разбор партии для Lichess",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "minimum_chrome_version": "116",
   "description": "Оценки ходов и подсказки на основе анализа Lichess.",
   "permissions": ["storage"],

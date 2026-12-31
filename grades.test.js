@@ -28,20 +28,20 @@ async function sample(fen,uci,best,cp,rating){
   const scores=[[{cp:0,pv:[best]}],[{cp,pv:[]}]];
   return (await analyze([{fen},{uci,ply:1,rating}],()=>scores.shift(),()=>{}))[0];
 }
-test('Tricky requires a distinct fork and good or inaccurate loss',async()=>{
+test('A fork keeps its regular grade and still gets a tactical hint',async()=>{
   const fen='r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1';
   const fork=await sample(fen,'d5c7','e1d1',40);
-  assert.equal(fork.kind,'tricky');
-  assert.equal(fork.motif,'вилка');
+  assert.equal(fork.kind,'good');
+  assert.match(explainLocal(fork.position),/вилка/);
   assert.equal((await sample(fen,'d5c7','e1d1',150)).kind,'mistake');
   assert.equal((await sample(fen,'d5c7','d5c7',40)).kind,'best');
   const twoForks='r3k3/8/8/3N4/4N1r1/8/8/4K3 w - - 0 1';
   assert.equal((await sample(twoForks,'d5c7','e4f6',40)).kind,'good');
 });
-test('A mate threat can be tricky, but a checking offer alone is not',async()=>{
+test('A mate threat keeps its regular grade and a sound sacrifice stays brilliant',async()=>{
   const mate='6k1/5ppp/8/8/8/1P6/8/1R2K3 w - - 0 1';
   const threat=await sample(mate,'b1a1','e1d1',40);
-  assert.equal(threat.motif,'угроза мата в один ход');
+  assert.equal(threat.kind,'good');
   assert.match(explainLocal(threat.position),/мат.*Ra8#/);
   const offer='4k3/5p2/8/8/2B5/8/P7/4K3 w - - 0 1';
   assert.equal((await sample(offer,'c4f7','e1d1',40)).kind,'good');
@@ -139,38 +139,35 @@ test('A newly exposed piece can be compensated later in the engine line',async()
   assert.match(explainLocal(row.position),/жертвуешь слона.*Qxb2/);
 });
 
-test('A pawn fork is not tricky if the opponent can take the pawn for free',async()=>{
+test('Pawn forks keep the grade given by the score',async()=>{
   const defendedFork='4k3/8/8/3n1r2/8/4P3/8/4K3 w - - 0 1';
   const hangingFork='4k3/8/8/2nn1r2/8/4P3/8/4K3 w - - 0 1';
-  assert.equal((await sample(defendedFork,'e3e4','e1d1',40)).kind,'tricky');
+  assert.equal((await sample(defendedFork,'e3e4','e1d1',40)).kind,'good');
   assert.equal((await sample(hangingFork,'e3e4','e1d1',40)).kind,'good');
 });
 
-test('Qd4 is a tricky queen bait even with less than two points lost',async()=>{
+test('Qd4 keeps its regular grade whether the queen bait is accepted or declined',async()=>{
   const fen='1k2r3/ppp2pp1/8/4q3/8/n4P2/PPP2QP1/K1R5 b - - 1 1';
   const nodes=[{fen,assessment:{source:'board',cp:-604,lines:[{moves:['a3c4']}]}},
     {uci:'e5d4',assessment:{source:'board',cp:-592,
       lines:[{moves:['f2d4','a3c2','a1b1','c2d4']}]}}];
   const [trap]=await analyze(nodes,()=>assert.fail(),()=>{});
   assert.ok(trap.loss<2);
-  assert.equal(trap.kind,'tricky');
-  assert.match(explainLocal(trap.position),/Qxd4.*Nxc2\+ Kb1 Nxd4/);
+  assert.equal(trap.kind,'excellent');
   nodes[0].assessment={source:'board',cp:-677,
     lines:[{moves:['e5e1','f2e1','e8e1','c1e1','a3c2','a1b1']}]};
   const [otherBest]=await analyze(nodes,()=>assert.fail(),()=>{});
-  assert.equal(otherBest.kind,'tricky');
+  assert.equal(otherBest.kind,'good');
   nodes[1].assessment.lines=[{moves:['f2f1','a3c4']}];
   const [declined]=await analyze(nodes,()=>assert.fail(),()=>{});
-  assert.equal(declined.kind,'tricky');
-  assert.match(explainLocal(declined.position),/Qxd4.*Nxc2\+/);
-  assert.match(explainLocal(declined.position),/Ответ по линии Lichess: Qf1/);
+  assert.equal(declined.kind,'good');
   nodes[0].assessment={source:'board',cp:-604,lines:[{moves:['a3c4']}]};
   nodes[0].fen=fen.replace('1k2r3','1k6');
   const [unconfirmed]=await analyze(nodes,()=>assert.fail(),()=>{});
   assert.equal(unconfirmed.kind,'excellent');
 });
 
-test('A tricky bait can be taken in more than one way',async()=>{
+test('A bait with multiple captures also keeps its regular grade',async()=>{
   const fen='1k2r3/ppp2pp1/8/2B1q3/8/n4P2/PPP2QP1/K1R5 b - - 1 1';
   const position=new Chess(fen);
   position.move('Qd4');
@@ -179,11 +176,10 @@ test('A tricky bait can be taken in more than one way',async()=>{
     {uci:'e5d4',assessment:{source:'board',cp:-592,
       lines:[{moves:['f2d4','a3c2','a1b1','c2d4']}]}}];
   const [trap]=await analyze(nodes,()=>assert.fail(),()=>{});
-  assert.equal(trap.kind,'tricky');
-  assert.match(explainLocal(trap.position),/Qxd4.*Nxc2\+ Kb1 Nxd4/);
+  assert.equal(trap.kind,'excellent');
 });
 
-test('A bait already in the best line does not earn Tricky',async()=>{
+test('An alternative bait does not change the grade',async()=>{
   const nodes=[
     {fen:'rn1qkbnr/p1p2ppp/b3p3/8/2pPP3/2N5/P4PPP/R1BQKBNR w KQkq - 0 7',
       assessment:{source:'board',cp:34,lines:[{moves:['g1f3','g8f6','f1c4','a6c4','d1a4','b8d7']}]}},
@@ -198,46 +194,43 @@ test('A bait already in the best line does not earn Tricky',async()=>{
   assert.equal(truncated.kind,'excellent');
 });
 
-test('A quiet pawn fork after taking a knight can demonstrate a Tricky offer',async()=>{
+test('A quiet pawn fork after a capture keeps its regular grade',async()=>{
   const [row]=await analyze([
     {fen:'r1bqk1nr/pppp1ppp/2n5/2b1p3/4P3/2P2N2/PP1P1PPP/RNBQKB1R w KQkq - 1 4',
       assessment:{source:'board',cp:114,lines:[{moves:['d2d4','e5d4','c3d4','c5b4','b1c3','g8f6']}]}},
     {uci:'f3e5',assessment:{source:'board',cp:48,
       lines:[{moves:['c6e5','d2d4','d7d5','d4c5','g8f6','e4d5']}]}}
   ],()=>assert.fail(),()=>{});
-  assert.equal(row.kind,'tricky');
-  assert.match(explainLocal(row.position),/Nxe5.*d4 d5 dxc5/);
+  assert.equal(row.kind,'inaccuracy');
 });
 
-test('Tricky sees an unsafe block, a bishop deflection, and an automatic recapture',async()=>{
+test('An unsafe block, bishop deflection and automatic recapture keep their regular grades',async()=>{
   const cases=[
     ['6k1/1bBr1p1p/p2P1Rp1/1p1q4/8/5Q1P/PP3RPK/4r3 b - - 12 30',
-      'd5e5',-15,'d5f3',-6,'f3f4',/Qg3.*Rh1\+ Kxh1 Qxg3/],
+      'd5e5',-15,'d5f3',-6,'f3f4','excellent'],
     ['5b2/1q3k1p/2n1pp2/4pN1N/1r1pP3/3P3P/Q4PP1/5RK1 w - - 8 26',
-      'h5g7',0,'f5g3',0,'b7d7',/Bxg7.*Nd6\+.*Nxb7/],
+      'h5g7',0,'f5g3',0,'b7d7','excellent'],
     ['2kr2nr/pp3pbp/4q1p1/3Pn3/1Pp2Bb1/P1P2NP1/4QPBP/RN3RK1 b - - 0 14',
-      'e5f3',65,'d8d5',119,'e2f3',/Bxf3.*Qxe2 Bxe2 Bxe2/]
+      'e5f3',65,'d8d5',119,'e2f3','good']
   ];
-  for(const [fen,uci,before,best,after,defense,note] of cases){
+  for(const [fen,uci,before,best,after,defense,kind] of cases){
     const nodes=[
       {fen,assessment:{source:'board',cp:before,lines:[{moves:[best]}]}},
       {uci,assessment:{source:'board',cp:after,lines:[{moves:[defense]}]}}
     ];
     const [row]=await analyze(nodes,()=>assert.fail(),()=>{});
-    assert.equal(row.kind,'tricky',uci);
-    assert.match(explainLocal(row.position),note);
+    assert.equal(row.kind,kind,uci);
   }
 });
 
-test('A backward knight move can be tricky when it traps the queen on a plausible escape',async()=>{
+test('A backward knight move keeps its regular grade despite a queen trap',async()=>{
   const fen='1r2kbnr/ppp2ppp/n3b3/1N4P1/8/7N/PPqPQPBP/R1B1K2R w - - 0 11';
   const nodes=[
     {fen,assessment:{source:'board',cp:125,lines:[{moves:['b2b3','c2f5']}]}},
     {uci:'b5d4',assessment:{source:'board',cp:79,lines:[{moves:['c2c4','e2c4','e6c4']}]}}
   ];
   const [trap]=await analyze(nodes,()=>assert.fail(),()=>{});
-  assert.equal(trap.kind,'tricky');
-  assert.match(explainLocal(trap.position),/Qg6.*Be4/);
+  assert.equal(trap.kind,'good');
   nodes[0].fen=fen.replace('1N4P1','1N6');
   const [escape]=await analyze(nodes,()=>assert.fail(),()=>{});
   assert.equal(escape.kind,'good');

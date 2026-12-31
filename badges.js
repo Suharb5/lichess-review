@@ -8,7 +8,6 @@ const shapes={
   best:['#468635','M16 5l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'],
   excellent:['#558e40','M5 15l5 5 9-11 M14 19l3 3L27 10'],
   good:['#668457','M7 15l6 6L25 9'],
-  tricky:['#686e78',bang(10)+question(21)],
   forced:['#51657b','M7 15h13 M15 9l6 6-6 6 M25 7v16'],
   inaccuracy:['#c48911',question(12)+bang(22)],
   mistake:['#da6726',question(16)],
